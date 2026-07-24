@@ -24,7 +24,13 @@ export class ProductsService {
     return created.save();
   }
 
-  async findAll(query: QueryProductDto): Promise<Product[]> {
+  async findAll(query: QueryProductDto): Promise<{
+    data: Product[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
     const filter: Record<string, any> = {};
 
     // Search: ค้นหาจาก SKU, Name หรือ Barcode
@@ -58,7 +64,22 @@ export class ProductsService {
       }
     }
 
-    return this.productModel.find(filter).exec();
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.productModel.find(filter).skip(skip).limit(limit).exec(),
+      this.productModel.countDocuments(filter).exec(),
+    ]);
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async findOne(id: string): Promise<Product> {
